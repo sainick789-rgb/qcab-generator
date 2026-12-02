@@ -3,21 +3,20 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Qualify IAS - QCAB Generator</title>
+<title>QCAB Generator</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
   body{font-family:system-ui,sans-serif;background:#f4f6fb;margin:0;padding:20px;color:#222}
   .wrap{max-width:820px;margin:auto;background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 12px #0001}
-  .logo{display:block;margin:0 auto 10px;height:90px}
-  h1{margin:0 0 16px;text-align:center}
+  h1{margin:0 0 16px;text-align:center;color:#b00000}
   label{font-weight:600;font-size:.9rem}
   input,textarea,select{width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;font:inherit;box-sizing:border-box}
-  .row{display:flex;gap:12px;margin:12px 0}
+  .row{display:flex;gap:12px;margin:12px 0;align-items:flex-end}
   .row>div{flex:1}
   button{padding:10px 18px;border:0;border-radius:6px;background:#b00000;color:#fff;font-weight:600;cursor:pointer}
   button.sec{background:#e5e8f0;color:#222}
   button.del{background:#333;padding:4px 10px}
-  button:disabled{opacity:.6}
+  button:disabled{opacity:.6;cursor:not-allowed}
   ul{list-style:none;padding:0}
   li{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e1e4ec;border-radius:8px;margin-bottom:8px}
   li span.t{flex:1}
@@ -26,7 +25,6 @@
 </head>
 <body>
 <div class="wrap">
-  <img class="logo" src="logo.jpg" alt="Qualify IAS" onerror="this.onerror=null;this.src='logo.jpeg'" />
   <h1>QCAB Generator</h1>
 
   <label for="qText">Question text</label>
@@ -35,23 +33,19 @@
     <div>
       <label for="qMarks">Marks</label>
       <select id="qMarks">
-        <option value="10">10 marks (150 words)</option>
-        <option value="15">15 marks (250 words)</option>
+        <option value="10">10 marks (150 words) - 2 pages</option>
+        <option value="15">15 marks (250 words) - 3 pages</option>
       </select>
     </div>
-    <div style="align-self:end"><button id="addBtn" type="button">Add Question</button></div>
+    <div><button id="addBtn" type="button">Add Question</button></div>
   </div>
 
   <label for="bulk">Bulk add (one per line, start with 10| or 15|)</label>
   <textarea id="bulk" rows="4" placeholder="10|What are the limitations of monetary policy...&#10;15|Critically examine..."></textarea>
   <div class="row"><div><button class="sec" id="bulkBtn" type="button">Add Bulk</button></div></div>
 
-  <div class="row">
-    <div>
-      <label for="footer">Footer text</label>
-      <input id="footer" value="Contact Us: 9311840789 | Visit Our Offline Centre: Ashok Nagar, Hyderabad" />
-    </div>
-  </div>
+  <label for="footer">Footer text</label>
+  <input id="footer" value="Contact Us: 9311840789 | Visit Our Offline Centre: Ashok Nagar, Hyderabad" />
 
   <h3>Questions: <span id="count">0</span> | Total marks: <span id="total">0</span> | Pages: <span id="pages">0</span></h3>
   <ul id="list"></ul>
@@ -62,20 +56,23 @@
 document.addEventListener('DOMContentLoaded', function () {
   var questions = [];
   var WORDS = { 10: 150, 15: 250 };
-  var EXTRA_PAGES = { 10: 1, 15: 2 };
+  var EXTRA_PAGES = { 10: 1, 15: 2 };   // answer pages after the question page
   function el(id) { return document.getElementById(id); }
 
   function refresh() {
-    var list = el('list'); list.innerHTML = '';
+    var list = el('list');
+    list.innerHTML = '';
     var marks = 0, pages = 0;
     questions.forEach(function (q, i) {
-      marks += q.marks; pages += 1 + EXTRA_PAGES[q.marks];
+      marks += q.marks;
+      pages += 1 + EXTRA_PAGES[q.marks];
       var li = document.createElement('li');
-      li.innerHTML = '<b>Q' + (i + 1) + '.</b><span class="t"></span><span class="badge">' +
-        q.marks + 'M</span><button class="del" type="button">X</button>';
+      li.innerHTML = '<b>Q' + (i + 1) + '.</b><span class="t"></span>' +
+        '<span class="badge">' + q.marks + 'M</span><button class="del" type="button">X</button>';
       li.querySelector('.t').textContent = q.text;
       li.querySelector('.del').addEventListener('click', function () {
-        questions.splice(i, 1); refresh();
+        questions.splice(i, 1);
+        refresh();
       });
       list.appendChild(li);
     });
@@ -88,110 +85,99 @@ document.addEventListener('DOMContentLoaded', function () {
     var text = el('qText').value.trim();
     if (!text) { alert('Enter a question.'); return; }
     questions.push({ text: text, marks: parseInt(el('qMarks').value, 10) });
-    el('qText').value = ''; refresh();
+    el('qText').value = '';
+    refresh();
   });
 
   el('bulkBtn').addEventListener('click', function () {
+    var added = 0;
     el('bulk').value.split('\n').forEach(function (line) {
       var m = line.match(/^\s*(10|15)\s*\|\s*(.+)$/);
-      if (m) questions.push({ marks: parseInt(m[1], 10), text: m[2].trim() });
+      if (m) { questions.push({ marks: parseInt(m[1], 10), text: m[2].trim() }); added++; }
     });
-    el('bulk').value = ''; refresh();
+    if (!added) alert('No valid lines. Start each line with 10| or 15|');
+    el('bulk').value = '';
+    refresh();
   });
 
-  // Load logo via an <img> + canvas (works on GitHub Pages / any web server)
-   function loadLogo() {
-    var files = ['logo.jpg', 'logo.jpeg', 'logo.png'];
-    function tryFile(i) {
-      if (i >= files.length) return Promise.resolve(null);
-      return new Promise(function (resolve) {
-        var img = new Image();
-        img.onload = function () {
-          try {
-            var c = document.createElement('canvas');
-            c.width = img.naturalWidth;
-            c.height = img.naturalHeight;
-            c.getContext('2d').drawImage(img, 0, 0);
-            resolve({ data: c.toDataURL('image/jpeg', 0.92), ratio: img.naturalHeight / img.naturalWidth });
-          } catch (e) { resolve(null); }
-        };
-        img.onerror = function () { tryFile(i + 1).then(resolve); };
-        img.src = files[i];
-      });
-    }
-    return tryFile(0);
-  }
+  // Page geometry in mm (A4), matching the template
+  var L = 6, R = 204, T = 6, B = 291;   // outer border
+  var COL_R = 182;                      // right "must not write" column
+  var HEAD_B = 25;                      // header bottom line
+  var FOOT_T = 273;                     // footer top line
+  var TEXT_X = 12;                      // question text left x
 
-  // Page geometry (mm) matching the sample layout
-  var L = 6, R = 204, T = 6, B = 291;
-  var COL_L = 26;            // left narrow column (holds "Q1.")
-  var COL_R = 182;           // right narrow column starts here
-  var HEAD_B = 30;           // header bottom
-  var FOOT_T = 276;          // footer top
+  function drawFrame(doc, pageNo, footer) {
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.35);
+    doc.rect(L, T, R - L, B - T);            // outer border
+    doc.line(L, HEAD_B, R, HEAD_B);          // header line
+    doc.line(L, FOOT_T, R, FOOT_T);          // footer line
+    doc.line(COL_R, T, COL_R, FOOT_T);       // right margin column
 
-  function drawFrame(doc, logo, pageNo, footer) {
-    doc.setDrawColor(0); doc.setLineWidth(0.35);
-    doc.rect(L, T, R - L, B - T);
-    doc.line(L, HEAD_B, R, HEAD_B);
-    doc.line(L, FOOT_T, R, FOOT_T);
-    doc.line(COL_L, T, COL_L, B);
-    doc.line(COL_R, T, COL_R, B);
-
-    if (logo) {
-      var h = 24, w = h / logo.ratio;
-      var x = (COL_L + COL_R) / 2 - w / 2;
-      doc.addImage(logo.data, 'JPEG', x, T + (HEAD_B - T - h) / 2, w, h);
-    }
-
+    // Right column note
     doc.setTextColor(0);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
     var cx = (COL_R + R) / 2;
-    doc.text('Candidates', cx, 12, { align: 'center' });
-    doc.text('must not write', cx, 15.5, { align: 'center' });
-    doc.text('on this margin', cx, 19, { align: 'center' });
+    doc.text('Candidates', cx, 11, { align: 'center' });
+    doc.text('must not write', cx, 14.5, { align: 'center' });
+    doc.text('on this margin', cx, 18, { align: 'center' });
 
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-    doc.text(footer, (COL_L + COL_R) / 2, 284, { align: 'center' });
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-    doc.text('Page | ' + pageNo, cx, 284, { align: 'center' });
+    // Footer
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.text(footer, (L + COL_R) / 2, 282, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.text('Page | ' + pageNo, cx, 282, { align: 'center' });
   }
 
   el('genBtn').addEventListener('click', function () {
     if (!questions.length) { alert('Add at least one question.'); return; }
     if (!window.jspdf) { alert('PDF library failed to load. Check your internet connection.'); return; }
-    var btn = el('genBtn');
-    btn.disabled = true; btn.textContent = 'Generating...';
 
-    loadLogo().then(function (logo) {
+    var btn = el('genBtn');
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+
+    try {
       var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
       var footer = el('footer').value;
       var pageNo = 0;
 
       questions.forEach(function (q, i) {
+        // Question page
         if (pageNo > 0) doc.addPage();
         pageNo++;
-        drawFrame(doc, logo, pageNo, footer);
+        drawFrame(doc, pageNo, footer);
 
         doc.setTextColor(0);
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
-        doc.text('Q' + (i + 1) + '.', L + 2, 37);
-        var lines = doc.splitTextToSize(q.text, COL_R - COL_L - 6);
-        doc.text(lines, COL_L + 2, 37);
-        var y = 37 + lines.length * 4.2 + 3;
-        doc.setFontSize(8);
-        doc.text('(' + WORDS[q.marks] + ' words,' + q.marks + ' marks)', COL_R - 3, y, { align: 'right' });
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        var lines = doc.splitTextToSize('Q' + (i + 1) + '. ' + q.text, COL_R - TEXT_X - 4);
+        doc.text(lines, TEXT_X, 32);
 
+        var y = 32 + lines.length * 4.8 + 4;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text('(' + WORDS[q.marks] + ' words, ' + q.marks + ' marks)', COL_R - 4, y, { align: 'right' });
+
+        // Blank answer pages
         for (var p = 0; p < EXTRA_PAGES[q.marks]; p++) {
-          doc.addPage(); pageNo++;
-          drawFrame(doc, logo, pageNo, footer);
+          doc.addPage();
+          pageNo++;
+          drawFrame(doc, pageNo, footer);
         }
       });
+
       doc.save('QCAB.pdf');
-    }).catch(function (err) {
+    } catch (err) {
       alert('Could not generate PDF: ' + err.message);
-    }).then(function () {
-      btn.disabled = false; btn.textContent = 'Generate and Download QCAB PDF';
-    });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate and Download QCAB PDF';
+    }
   });
 });
 </script>
