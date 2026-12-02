@@ -56,7 +56,8 @@
 document.addEventListener('DOMContentLoaded', function () {
   var questions = [];
   var WORDS = { 10: 150, 15: 250 };
-  var EXTRA_PAGES = { 10: 1, 15: 2 };   // answer pages after the question page
+  var EXTRA_PAGES = { 10: 1, 15: 2 };          // answer pages after each question page
+  var LOGO_FILES = ['logo.png', 'logo.jpg', 'logo.jpeg']; // set to [] to hide the logo
   function el(id) { return document.getElementById(id); }
 
   function refresh() {
@@ -100,37 +101,68 @@ document.addEventListener('DOMContentLoaded', function () {
     refresh();
   });
 
-  // Page geometry in mm (A4), matching the template
-  var L = 6, R = 204, T = 6, B = 291;   // outer border
-  var COL_R = 182;                      // right "must not write" column
-  var HEAD_B = 25;                      // header bottom line
-  var FOOT_T = 273;                     // footer top line
-  var TEXT_X = 12;                      // question text left x
+  // Loads the first logo file that exists; returns null if none (or on file://)
+  function loadLogo() {
+    function tryFile(i) {
+      if (i >= LOGO_FILES.length) return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var c = document.createElement('canvas');
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            c.getContext('2d').drawImage(img, 0, 0);
+            resolve({ data: c.toDataURL('image/jpeg', 0.92), ratio: img.naturalHeight / img.naturalWidth });
+          } catch (e) { resolve(null); }
+        };
+        img.onerror = function () { tryFile(i + 1).then(resolve); };
+        img.src = LOGO_FILES[i];
+      });
+    }
+    return tryFile(0);
+  }
 
-  function drawFrame(doc, pageNo, footer) {
+  // Page geometry in mm (A4), based on the template
+  var L = 12, R = 192, T = 8, B = 285;   // outer border
+  var COL_L = 33;                        // left edge of the answer body column
+  var COL_R = 170;                       // right "must not write" column
+  var HEAD_B = 29;                       // header band bottom
+  var FOOT_T = 266;                      // footer band top
+  var TEXT_X = 37;                       // question text x
+
+  function drawFrame(doc, logo, pageNo, footer) {
     doc.setDrawColor(0);
     doc.setLineWidth(0.35);
-    doc.rect(L, T, R - L, B - T);            // outer border
-    doc.line(L, HEAD_B, R, HEAD_B);          // header line
-    doc.line(L, FOOT_T, R, FOOT_T);          // footer line
-    doc.line(COL_R, T, COL_R, FOOT_T);       // right margin column
+    doc.rect(L, T, R - L, B - T);          // outer border
+    doc.line(L, HEAD_B, R, HEAD_B);        // header band bottom
+    doc.line(L, FOOT_T, R, FOOT_T);        // footer band top
+    doc.line(COL_L, T, COL_L, FOOT_T);     // left column line
+    doc.line(COL_R, T, COL_R, B);          // right margin column line
 
-    // Right column note
+    // Logo centred in header band (between left and right column lines)
+    if (logo) {
+      var h = 12, w = h / logo.ratio;
+      var cxHead = (COL_L + COL_R) / 2;
+      doc.addImage(logo.data, 'JPEG', cxHead - w / 2, T + (HEAD_B - T - h) / 2, w, h);
+    }
+
+    // Right column note at the top
+    var cxRight = (COL_R + R) / 2;
     doc.setTextColor(0);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
-    var cx = (COL_R + R) / 2;
-    doc.text('Candidates', cx, 11, { align: 'center' });
-    doc.text('must not write', cx, 14.5, { align: 'center' });
-    doc.text('on this margin', cx, 18, { align: 'center' });
+    doc.setFontSize(6);
+    doc.text('Candidates', cxRight, 15, { align: 'center' });
+    doc.text('must not write', cxRight, 18.5, { align: 'center' });
+    doc.text('on this margin', cxRight, 22, { align: 'center' });
 
-    // Footer
+    // Footer: contact line in main area, page number in right column
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
-    doc.text(footer, (L + COL_R) / 2, 282, { align: 'center' });
+    doc.text(footer, (COL_L + COL_R) / 2, 277, { align: 'center' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
-    doc.text('Page | ' + pageNo, cx, 282, { align: 'center' });
+    doc.text('Page | ' + pageNo, cxRight, 277, { align: 'center' });
   }
 
   el('genBtn').addEventListener('click', function () {
@@ -141,7 +173,7 @@ document.addEventListener('DOMContentLoaded', function () {
     btn.disabled = true;
     btn.textContent = 'Generating...';
 
-    try {
+    loadLogo().then(function (logo) {
       var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
       var footer = el('footer').value;
       var pageNo = 0;
@@ -150,16 +182,15 @@ document.addEventListener('DOMContentLoaded', function () {
         // Question page
         if (pageNo > 0) doc.addPage();
         pageNo++;
-        drawFrame(doc, pageNo, footer);
+        drawFrame(doc, logo, pageNo, footer);
 
         doc.setTextColor(0);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(10);
         var lines = doc.splitTextToSize('Q' + (i + 1) + '. ' + q.text, COL_R - TEXT_X - 4);
-        doc.text(lines, TEXT_X, 32);
+        doc.text(lines, TEXT_X, 40);
 
-        var y = 32 + lines.length * 4.8 + 4;
-        doc.setFont('helvetica', 'bold');
+        var y = 40 + lines.length * 4.8 + 4;
         doc.setFontSize(8.5);
         doc.text('(' + WORDS[q.marks] + ' words, ' + q.marks + ' marks)', COL_R - 4, y, { align: 'right' });
 
@@ -167,17 +198,17 @@ document.addEventListener('DOMContentLoaded', function () {
         for (var p = 0; p < EXTRA_PAGES[q.marks]; p++) {
           doc.addPage();
           pageNo++;
-          drawFrame(doc, pageNo, footer);
+          drawFrame(doc, logo, pageNo, footer);
         }
       });
 
       doc.save('QCAB.pdf');
-    } catch (err) {
+    }).catch(function (err) {
       alert('Could not generate PDF: ' + err.message);
-    } finally {
+    }).then(function () {
       btn.disabled = false;
       btn.textContent = 'Generate and Download QCAB PDF';
-    }
+    });
   });
 });
 </script>
