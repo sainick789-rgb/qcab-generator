@@ -100,20 +100,26 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // Load logo via an <img> + canvas (works on GitHub Pages / any web server)
-  function loadLogo() {
-    return new Promise(function (resolve) {
-      var img = new Image();
-      img.onload = function () {
-        try {
-          var c = document.createElement('canvas');
-          c.width = img.naturalWidth; c.height = img.naturalHeight;
-          c.getContext('2d').drawImage(img, 0, 0);
-          resolve({ data: c.toDataURL('image/jpeg', 0.92), ratio: img.naturalHeight / img.naturalWidth });
-        } catch (e) { resolve(null); }
-      };
-      img.onerror = function () { resolve(null); };
-      img.src = 'logo.png';
-    });
+   function loadLogo() {
+    var files = ['logo.jpg', 'logo.jpeg', 'logo.png'];
+    function tryFile(i) {
+      if (i >= files.length) return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var c = document.createElement('canvas');
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            c.getContext('2d').drawImage(img, 0, 0);
+            resolve({ data: c.toDataURL('image/jpeg', 0.92), ratio: img.naturalHeight / img.naturalWidth });
+          } catch (e) { resolve(null); }
+        };
+        img.onerror = function () { tryFile(i + 1).then(resolve); };
+        img.src = files[i];
+      });
+    }
+    return tryFile(0);
   }
 
   // Page geometry (mm) matching the sample layout
